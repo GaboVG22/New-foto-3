@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editor de Mantel Inteligente</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Editor de Mantel Inteligente</h1>
+      <p>Elimina un mantel mediante polígono, reconstruye visualmente la mesa, aplica un nuevo material adaptado al relieve y ahora también permite pegar otra imagen ajustándola automáticamente a un segundo polígono.</p>
+    </div>
+    <div class="actions-header">
+      <button id="btnRedraw">Redibujar imagen</button>
+      <button id="btnExport" class="primary">Exportar PNG</button>
+      <button id="btnReset" class="danger">Reiniciar</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel controls">
+      <h2>1. Imágenes</h2>
+      <label class="filebox">
+        <span>Imagen de mesa con mantel</span>
+        <input id="imageInput" type="file" accept="image/*" />
+      </label>
+      <label class="filebox">
+        <span>Modelo / textura del nuevo mantel</span>
+        <input id="textureInput" type="file" accept="image/*" />
+      </label>
+      <label class="filebox">
+        <span>Imagen para pegar / superponer</span>
+        <input id="pasteImageInput" type="file" accept="image/*" />
+      </label>
+      <p class="hint">También puedes usar <b>Ctrl+V</b> para pegar desde el portapapeles una imagen de superposición. Formatos recomendados: JPG, PNG o WEBP.</p>
+
+      <h2>2. Modo de selección</h2>
+      <div class="button-row">
+        <button id="btnEditMantel" class="primary">Polígono del mantel</button>
+        <button id="btnEditPaste">Polígono de pegado</button>
+      </div>
+      <p class="hint">Modo actual: <b id="selectionModeLabel">mantel</b>.</p>
+
+      <h2>3. Edición del polígono activo</h2>
+      <div class="button-row">
+        <button id="btnUndo">Deshacer punto</button>
+        <button id="btnClose">Cerrar polígono</button>
+      </div>
+      <div class="button-row">
+        <button id="btnClearPoly">Limpiar polígono activo</button>
+        <button id="btnTogglePoly">Ocultar/mostrar polígonos</button>
+      </div>
+      <p class="hint">Para el polígono de pegado se recomienda marcar <b>4 puntos</b> (esquinas) para ajustar automáticamente la imagen con deformación tipo perspectiva.</p>
+
+      <h2>4. Reconstrucción del mantel</h2>
+      <div class="button-row">
+        <button id="btnInpaint" class="primary">Desaparecer mantel</button>
+        <button id="btnUseInpaint">Usar mesa reconstruida</button>
+      </div>
+      <p class="hint">Haz clic sobre la imagen para marcar los vértices del mantel. Cierra el polígono antes de eliminar o reemplazar.</p>
+
+      <h2>5. Nuevo material</h2>
+      <label>
+        Tipo de material
+        <select id="materialType">
+          <option value="fabric">Tela / mantel opaco</option>
+          <option value="glass">Vidrio transparente</option>
+          <option value="linen">Lino rugoso</option>
+          <option value="plastic">Vinilo / plástico</option>
+          <option value="custom">Usar imagen cargada sin preset</option>
+        </select>
+      </label>
+
+      <label>
+        Opacidad del nuevo mantel <output id="opacityOut">75%</output>
+        <input id="opacity" type="range" min="0" max="100" value="75" />
+      </label>
+      <label>
+        Escala de textura <output id="scaleOut">100%</output>
+        <input id="textureScale" type="range" min="25" max="300" value="100" />
+      </label>
+      <label>
+        Adaptación al relieve de mesa <output id="reliefOut">45%</output>
+        <input id="relief" type="range" min="0" max="100" value="45" />
+      </label>
+      <label>
+        Suavizado de borde <output id="featherOut">12 px</output>
+        <input id="feather" type="range" min="0" max="60" value="12" />
+      </label>
+      <label>
+        Brillo del material <output id="brightnessOut">100%</output>
+        <input id="brightness" type="range" min="60" max="150" value="100" />
+      </label>
+
+      <div class="button-row">
+        <button id="btnApply" class="primary">Aplicar nuevo mantel</button>
+        <button id="btnRestore">Volver a original</button>
+      </div>
+
+      <h2>6. Pegado de imagen ajustada</h2>
+      <label>
+        Opacidad imagen pegada <output id="pasteOpacityOut">100%</output>
+        <input id="pasteOpacity" type="range" min="0" max="100" value="100" />
+      </label>
+      <label>
+        Suavizado borde pegado <output id="pasteFeatherOut">8 px</output>
+        <input id="pasteFeather" type="range" min="0" max="40" value="8" />
+      </label>
+      <div class="button-row">
+        <button id="btnApplyPaste" class="primary">Pegar imagen ajustada</button>
+        <button id="btnClearPaste">Limpiar polígono pegado</button>
+      </div>
+
+      <h2>7. Ajuste fino</h2>
+      <label>
+        Intensidad del relleno mesa <output id="fillOut">70%</output>
+        <input id="fillStrength" type="range" min="20" max="100" value="70" />
+      </label>
+      <label>
+        Iteraciones de reconstrucción <output id="iterOut">110</output>
+        <input id="iterations" type="range" min="40" max="240" value="110" />
+      </label>
+      <label>
+        Suavizado de superficie <output id="surfaceSmoothOut">75%</output>
+        <input id="surfaceSmooth" type="range" min="0" max="100" value="75" />
+      </label>
+    </section>
+
+    <section class="workspace">
+      <div class="canvas-card main-card">
+        <div class="card-title">
+          <strong>Ventana principal</strong>
+          <span id="status">Carga una imagen para comenzar.</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="mainCanvas"></canvas>
+        </div>
+      </div>
+
+      <aside class="side-preview">
+        <div class="canvas-card">
+          <div class="card-title"><strong>Modelo de mantel</strong><span>Textura / material</span></div>
+          <div class="preview-wrap"><canvas id="textureCanvas"></canvas></div>
+        </div>
+        <div class="canvas-card">
+          <div class="card-title"><strong>Resultado del relleno</strong><span>Mesa sin mantel</span></div>
+          <div class="preview-wrap"><canvas id="inpaintCanvas"></canvas></div>
+        </div>
+        <div class="canvas-card">
+          <div class="card-title"><strong>Imagen a pegar</strong><span>Archivo o portapapeles</span></div>
+          <div class="preview-wrap"><canvas id="pasteCanvas"></canvas></div>
+        </div>
+        <div class="guide">
+          <h3>Uso recomendado</h3>
+          <ol>
+            <li>Carga la foto de la mesa.</li>
+            <li>Marca el contorno real del mantel con el modo <b>Polígono del mantel</b>.</li>
+            <li>Presiona <b>Desaparecer mantel</b> y ajusta el suavizado si la zona queda granulada.</li>
+            <li>Carga una textura o elige un preset, y aplica el nuevo mantel.</li>
+            <li>Si quieres pegar otra imagen, cambia a <b>Polígono de pegado</b>, marca 4 esquinas y presiona <b>Pegar imagen ajustada</b>.</li>
+            <li>Exporta el resultado final.</li>
+          </ol>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
